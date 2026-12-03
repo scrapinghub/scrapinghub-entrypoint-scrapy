@@ -73,8 +73,10 @@ class HubstorageSpiderMiddleware:
             yield x
 
     def _pop_parent(self, response: Response) -> int | None:
-        # A response has no request unless it came from the downloader.
-        if response.request is None:
+        # A response has no request unless it came from the downloader, and
+        # there is no response at all for the output of an errback that runs
+        # after a failed download (Scrapy 2.20+).
+        if response is None or response.request is None:
             return None
         return self._seen_requests.pop(response.request, None)
 

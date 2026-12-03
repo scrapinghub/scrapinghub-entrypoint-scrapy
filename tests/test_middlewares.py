@@ -248,3 +248,31 @@ async def test_hs_spider_middleware_response_without_request_async(hs_spider_mid
     output = [x async for x in output_iter]
     assert output == [request]
     assert request.meta[HS_PARENT_ID_KEY] is None
+
+
+def test_hs_spider_middleware_response_none(hs_spider_middleware):
+    spider = Spider('test')
+    request = Request('http://resp-url/1')
+    if _SCRAPY_NO_SPIDER_ARG:
+        output = list(hs_spider_middleware.process_spider_output(None, [request]))
+    else:
+        output = list(hs_spider_middleware.process_spider_output(None, [request], spider))
+    assert output == [request]
+    assert request.meta[HS_PARENT_ID_KEY] is None
+
+
+@deferred_f_from_coro_f
+async def test_hs_spider_middleware_response_none_async(hs_spider_middleware):
+    spider = Spider('test')
+    request = Request('http://resp-url/1')
+
+    async def result():
+        yield request
+
+    if _SCRAPY_NO_SPIDER_ARG:
+        output_iter = hs_spider_middleware.process_spider_output_async(None, result())
+    else:
+        output_iter = hs_spider_middleware.process_spider_output_async(None, result(), spider)
+    output = [x async for x in output_iter]
+    assert output == [request]
+    assert request.meta[HS_PARENT_ID_KEY] is None
