@@ -126,6 +126,11 @@ class HubstorageMiddleware:
         self._seen[response] = next(self.request_id_sequence)
 
     def process_spider_output(self, response, result, spider):
+        if response is None:
+            # Errback output after a failed download (Scrapy 2.20+): the failed
+            # request never got an id, so pass the output through untouched.
+            yield from result
+            return
         parent = self._seen.pop(response)
         for x in result:
             if isinstance(x, Request):

@@ -252,27 +252,33 @@ async def test_hs_spider_middleware_response_without_request_async(hs_spider_mid
 
 def test_hs_spider_middleware_response_none(hs_spider_middleware):
     spider = Spider('test')
-    request = Request('http://resp-url/1')
+    retried_request = Request('http://resp-url/1', meta={HS_PARENT_ID_KEY: 0})
+    new_request = Request('http://resp-url/2')
+    result = [retried_request, new_request]
     if _SCRAPY_NO_SPIDER_ARG:
-        output = list(hs_spider_middleware.process_spider_output(None, [request]))
+        output = list(hs_spider_middleware.process_spider_output(None, result))
     else:
-        output = list(hs_spider_middleware.process_spider_output(None, [request], spider))
-    assert output == [request]
-    assert request.meta[HS_PARENT_ID_KEY] is None
+        output = list(hs_spider_middleware.process_spider_output(None, result, spider))
+    assert output == [retried_request, new_request]
+    assert retried_request.meta[HS_PARENT_ID_KEY] == 0
+    assert HS_PARENT_ID_KEY not in new_request.meta
 
 
 @deferred_f_from_coro_f
 async def test_hs_spider_middleware_response_none_async(hs_spider_middleware):
     spider = Spider('test')
-    request = Request('http://resp-url/1')
+    retried_request = Request('http://resp-url/1', meta={HS_PARENT_ID_KEY: 0})
+    new_request = Request('http://resp-url/2')
 
     async def result():
-        yield request
+        yield retried_request
+        yield new_request
 
     if _SCRAPY_NO_SPIDER_ARG:
         output_iter = hs_spider_middleware.process_spider_output_async(None, result())
     else:
         output_iter = hs_spider_middleware.process_spider_output_async(None, result(), spider)
     output = [x async for x in output_iter]
-    assert output == [request]
-    assert request.meta[HS_PARENT_ID_KEY] is None
+    assert output == [retried_request, new_request]
+    assert retried_request.meta[HS_PARENT_ID_KEY] == 0
+    assert HS_PARENT_ID_KEY not in new_request.meta
