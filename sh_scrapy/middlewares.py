@@ -34,11 +34,11 @@ class HubstorageSpiderMiddleware:
 
     if _SCRAPY_NO_SPIDER_ARG:
 
-        def process_spider_output(self, response: Response, result: Iterable) -> Iterable:
+        def process_spider_output(self, response: Response | None, result: Iterable) -> Iterable:
             return self._process_spider_output(response, result)
 
         async def process_spider_output_async(
-            self, response: Response, result: Iterable
+            self, response: Response | None, result: Iterable
         ) -> AsyncGenerator:
             async for x in self._process_spider_output_async(response, result):
                 yield x
@@ -46,31 +46,50 @@ class HubstorageSpiderMiddleware:
     else:
 
         def process_spider_output(
-            self, response: Response, result: Iterable, spider: Spider
+            self, response: Response | None, result: Iterable, spider: Spider
         ) -> Iterable:
             return self._process_spider_output(response, result)
 
         async def process_spider_output_async(
-            self, response: Response, result: Iterable, spider: Spider
+            self, response: Response | None, result: Iterable, spider: Spider
         ) -> AsyncGenerator:
             async for x in self._process_spider_output_async(response, result):
                 yield x
 
-    def _process_spider_output(self, response: Response, result: Iterable) -> Iterable:
-        parent = self._seen_requests.pop(response.request, None)
+    def _process_spider_output(self, response: Response | None, result: Iterable) -> Iterable:
+        if response is None:
+            # Since Scrapy 2.20, the output of an errback that runs after a
+            # failed download also goes through spider middlewares, with no
+            # response. The failed request never got an id, so pass the output
+            # through untouched, as before: requests that copy its meta (e.g.
+            # retries) keep its parent, and new requests get none.
+            yield from result
+            return
+        parent = self._pop_parent(response)
         for x in result:
             if isinstance(x, Request):
                 self._process_request(x, parent)
             yield x
 
     async def _process_spider_output_async(
-        self, response: Response, result: AsyncIterable
+        self, response: Response | None, result: AsyncIterable
     ) -> AsyncGenerator:
-        parent = self._seen_requests.pop(response.request, None)
+        if response is None:
+            # See _process_spider_output().
+            async for x in result:
+                yield x
+            return
+        parent = self._pop_parent(response)
         async for x in result:
             if isinstance(x, Request):
                 self._process_request(x, parent)
             yield x
+
+    def _pop_parent(self, response: Response) -> int | None:
+        # A response has no request unless it came from the downloader.
+        if response.request is None:
+            return None
+        return self._seen_requests.pop(response.request, None)
 
     def _process_request(self, request: Request, parent: int | None) -> None:
         request.meta[HS_PARENT_ID_KEY] = parent

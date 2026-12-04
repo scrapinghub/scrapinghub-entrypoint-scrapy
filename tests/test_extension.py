@@ -148,6 +148,16 @@ def test_hs_mware_process_spider_output_filter_request(hs_mware):
     assert result[1].meta[HS_PARENT_ID_KEY] == 'riq'
 
 
+def test_hs_mware_process_spider_output_response_none(hs_mware):
+    retried_request = Request('http://req-url/1', meta={HS_PARENT_ID_KEY: 'riq'})
+    new_request = Request('http://req-url/2')
+    result = list(hs_mware.process_spider_output(
+        None, [retried_request, new_request], Spider('test')))
+    assert result == [retried_request, new_request]
+    assert retried_request.meta[HS_PARENT_ID_KEY] == 'riq'
+    assert HS_PARENT_ID_KEY not in new_request.meta
+
+
 @pytest.mark.skipif(
     version.parse(scrapy.__version__) < version.parse("2.7"),
     reason="Only Scrapy 2.7 and higher support centralized request fingerprints."
